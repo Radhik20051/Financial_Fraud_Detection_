@@ -1,5 +1,5 @@
 import {
-  LayoutDashboard, Send, History, User, BarChart3, Cpu, Shield, LogOut
+  LayoutDashboard, Send, History, User, BarChart3, Cpu, Shield, LogOut, Users
 } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -20,6 +20,7 @@ const userItems = [
 const adminItems = [
   { title: "Analytics", url: "/admin", icon: BarChart3 },
   { title: "Models", url: "/admin/models", icon: Cpu },
+  { title: "Users", url: "/admin/users", icon: Users },
 ];
 
 export function AppSidebar() {

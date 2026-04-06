@@ -18,6 +18,7 @@ export interface AuthUser {
   balance: number;
   latest_login?: string;
   createdAt?: string;
+  isAdmin?: boolean;
 }
 
 export interface SignupData {
@@ -32,8 +33,8 @@ interface AuthContextType {
   user: AuthUser | null;
   token: string | null;
   isLoading: boolean;
-  login: (username: string, mpin: string) => Promise<void>;
-  signup: (data: SignupData) => Promise<void>;
+  login: (username: string, mpin: string) => Promise<AuthUser>;
+  signup: (data: SignupData) => Promise<AuthUser>;
   logout: () => void;
   refreshUser: () => Promise<void>;
 }
@@ -74,7 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);  // eslint-disable-line react-hooks/exhaustive-deps
 
-  const login = async (username: string, mpin: string) => {
+  const login = async (username: string, mpin: string): Promise<AuthUser> => {
     const data = await api.post<{ token: string; user: AuthUser }>('/auth/login', {
       username,
       mpin,
@@ -82,9 +83,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.setItem('fl_token', data.token);
     setToken(data.token);
     setUser(data.user);
+    return data.user;
   };
 
-  const signup = async (formData: SignupData) => {
+  const signup = async (formData: SignupData): Promise<AuthUser> => {
     const data = await api.post<{ token: string; user: AuthUser }>(
       '/auth/register',
       formData
@@ -92,6 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.setItem('fl_token', data.token);
     setToken(data.token);
     setUser(data.user);
+    return data.user;
   };
 
   return (

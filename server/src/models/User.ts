@@ -12,6 +12,7 @@ const userSchema = new mongoose.Schema(
     totpSecret: { type: String },
     is2FAEnabled: { type: Boolean, default: false },
     latest_login: { type: Date, required: false },
+    isAdmin: { type: Boolean, default: false },
   },
   { timestamps: true }
 );

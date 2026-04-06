@@ -68,6 +68,7 @@ router.post(
           gender: user.gender,
           pan_card: user.pan_card,
           balance: user.balance,
+          isAdmin: user.isAdmin,
           createdAt: user.createdAt,
         },
       });
@@ -122,6 +123,7 @@ router.post(
           gender: user.gender,
           pan_card: user.pan_card,
           balance: user.balance,
+          isAdmin: user.isAdmin,
           latest_login: user.latest_login,
           createdAt: user.createdAt,
         },

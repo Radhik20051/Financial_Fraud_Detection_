@@ -37,14 +37,14 @@ export default function SignupPage() {
   const handleCreate = async () => {
     setLoading(true);
     try {
-      await signup({
+      const newUser = await signup({
         username: form.username.trim(),
         full_name: form.name.trim() || undefined,
         gender: form.gender as "male" | "female" | "other",
         pan_card: form.pan.trim() || undefined,
         mpin: form.mpin,
       });
-      navigate("/dashboard");
+      navigate(newUser.isAdmin ? "/admin" : "/dashboard");
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Registration failed");
     } finally {
@@ -175,10 +175,9 @@ export default function SignupPage() {
                         </div>
                       ))}
                     </div>
-                    <label className="flex items-center gap-2 text-sm">
-                      <input type="checkbox" className="rounded border-border" />
-                      <span className="text-muted-foreground">I agree to the Terms of Service</span>
-                    </label>
+                    <p className="text-sm text-muted-foreground">
+                      By creating an account, you agree to our Terms of Service.
+                    </p>
                   </div>
                 )}
               </motion.div>
