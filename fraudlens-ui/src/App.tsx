@@ -12,6 +12,7 @@ import UserDashboard from "./pages/UserDashboard";
 import SendMoneyPage from "./pages/SendMoneyPage";
 import HistoryPage from "./pages/HistoryPage";
 import ProfilePage from "./pages/ProfilePage";
+import AIEnginePage from "./pages/AIEnginePage";
 import AdminDashboard from "./pages/AdminDashboard";
 import ModelManagement from "./pages/ModelManagement";
 import UserManagement from "./pages/UserManagement";
@@ -34,6 +35,15 @@ function AdminRoute({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+function PublicRoute({ children }: { children: React.ReactNode }) {
+  const { user, isLoading } = useAuth();
+  if (isLoading) return null;
+  if (user) {
+    return <Navigate to={user.isAdmin ? "/admin" : "/dashboard"} replace />;
+  }
+  return <>{children}</>;
+}
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
@@ -43,8 +53,8 @@ const App = () => (
         <AuthProvider>
           <Routes>
             <Route path="/" element={<LandingPage />} />
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/signup" element={<SignupPage />} />
+            <Route path="/login" element={<PublicRoute><LoginPage /></PublicRoute>} />
+            <Route path="/signup" element={<PublicRoute><SignupPage /></PublicRoute>} />
             <Route
               path="/dashboard"
               element={
@@ -56,6 +66,7 @@ const App = () => (
               <Route index element={<UserDashboard />} />
               <Route path="send" element={<SendMoneyPage />} />
               <Route path="history" element={<HistoryPage />} />
+              <Route path="ai" element={<AIEnginePage />} />
               <Route path="profile" element={<ProfilePage />} />
             </Route>
             <Route path="/admin" element={<AdminRoute><DashboardLayout /></AdminRoute>}>

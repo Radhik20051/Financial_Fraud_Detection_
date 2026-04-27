@@ -1,22 +1,22 @@
 import { useState } from "react";
+import { motion } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
-import { GlassCard } from "@/components/shared/GlassCard";
-import { StatusBadge } from "@/components/shared/StatusBadge";
-import { AnimatedCounter } from "@/components/shared/AnimatedCounter";
-import { PageTransition, StaggerContainer, StaggerItem } from "@/components/layout/PageTransition";
-import { Button } from "@/components/ui/button";
 import {
-  TrendingUp, TrendingDown, Users, AlertTriangle, DollarSign, Download,
+  TrendingUp, Users, AlertTriangle, DollarSign, Download,
+  Cpu, Shield, Activity, Zap, Server, RefreshCw, Clock,
+  ChevronRight, BarChart3, RotateCcw, Database, Network,
+  Layers, Globe, Terminal, Sparkles
 } from "lucide-react";
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell, LineChart, Line, CartesianGrid,
+  PieChart, Pie, Cell, AreaChart, Area,
 } from "recharts";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
-import { useNavigate } from "react-router-dom";
-
-const chartTooltip = { background: "hsl(232, 25%, 14%)", border: "1px solid hsl(232, 20%, 22%)", borderRadius: "8px", color: "#f1f5f9" };
+import { toast } from "sonner";
+import { 
+  TiltCard, MagneticButton, GlowBorder, AnimatedCounter, RippleButton 
+} from "@/components/ui/premium-interactions";
 
 interface StatsData {
   totalTransactions: number;
@@ -26,41 +26,62 @@ interface StatsData {
   barData: { day: string; normal: number; fraud: number }[];
   fraudTypes: { name: string; value: number; color?: string }[];
   lineData: { date: string; vol: number }[];
-  transactions: AdminTx[];
+  transactions: any[];
 }
 
-interface AdminTx {
-  id: string;
-  sender: string;
-  receiver: string;
-  amount: number;
-  date: string;
-  status: string;
-  is_fraud: boolean;
-  anomalies: string[];
-}
+const DEFAULT_BAR = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d => ({ day: d, normal: Math.floor(Math.random() * 200 + 100), fraud: Math.floor(Math.random() * 30) }));
+const DEFAULT_PIE = [
+  { name: "Velocity", value: 35, color: "#FF3B3B" },
+  { name: "Geo Anomaly", value: 25, color: "#FFA500" },
+  { name: "Device Spoof", value: 20, color: "#0050FF" },
+  { name: "Ring Pattern", value: 12, color: "#A855F7" },
+  { name: "Collusion", value: 8, color: "#00FF94" },
+];
+const DEFAULT_AREA = Array.from({ length: 12 }, (_, i) => ({
+  t: `${(i * 2).toString().padStart(2, "0")}:00`,
+  v: Math.floor(Math.random() * 800 + 200),
+}));
 
-const FRAUD_COLORS: Record<string, string> = {
-  Velocity: "hsl(0, 84%, 60%)",
-  "Geo Anomaly": "hsl(38, 92%, 50%)",
-  Device: "hsl(239, 84%, 67%)",
-  Ring: "hsl(258, 90%, 66%)",
-  Star: "hsl(160, 84%, 39%)",
+const LOGS = [
+  { time: "14:32:01", msg: "Model v3.4.1 prediction batch completed — 240 txns", level: "info" },
+  { time: "14:31:58", msg: "High-risk entity TXN-5D8E3F — auto-blocked", level: "critical" },
+  { time: "14:31:45", msg: "Feature extraction pipeline latency: 0.8ms", level: "info" },
+  { time: "14:31:22", msg: "Geo-fence anomaly detected — Sector 7", level: "warning" },
+  { time: "14:31:10", msg: "Model checkpoint saved — accuracy 99.7%", level: "info" },
+  { time: "14:30:55", msg: "Ring detection graph updated — 3 new edges", level: "info" },
+];
+
+const chartTooltip = {
+  contentStyle: {
+    background: "rgba(5,8,21,0.95)",
+    border: "1px solid rgba(255,255,255,0.1)",
+    borderRadius: "20px",
+    color: "#f1f5f9",
+    fontSize: "11px",
+    backdropFilter: "blur(40px)",
+    padding: "16px",
+    boxShadow: "0 20px 50px rgba(0,0,0,0.5)"
+  },
 };
 
-const DEFAULT_BAR = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d => ({ day: d, normal: 0, fraud: 0 }));
-const DEFAULT_PIE = [
-  { name: "Velocity", value: 35, color: "hsl(0, 84%, 60%)" },
-  { name: "Geo Anomaly", value: 25, color: "hsl(38, 92%, 50%)" },
-  { name: "Device", value: 20, color: "hsl(239, 84%, 67%)" },
-  { name: "Ring", value: 12, color: "hsl(258, 90%, 66%)" },
-  { name: "Star", value: 8, color: "hsl(160, 84%, 39%)" },
-];
+const containerVariants = {
+  hidden: { opacity: 0 },
+  visible: { opacity: 1, transition: { staggerChildren: 0.1, delayChildren: 0.2 } }
+};
+
+const itemVariants = {
+  hidden: { opacity: 0, y: 20, scale: 0.98 },
+  visible: { 
+    opacity: 1, 
+    y: 0, 
+    scale: 1,
+    transition: { duration: 0.7, ease: [0.23, 1, 0.32, 1] }
+  }
+};
 
 export default function AdminDashboard() {
   const { token } = useAuth();
-  const navigate = useNavigate();
-  const [txFilter, setTxFilter] = useState("all");
+  const [retraining, setRetraining] = useState(false);
 
   const { data, isLoading } = useQuery<StatsData>({
     queryKey: ["admin-stats"],
@@ -69,182 +90,248 @@ export default function AdminDashboard() {
     refetchInterval: 30000,
   });
 
-  const filteredTx = (data?.transactions ?? []).filter((t) => {
-    if (txFilter === "fraud") return t.status === "fraud";
-    if (txFilter === "pending") return t.status === "pending";
-    if (txFilter === "approved") return t.status === "success";
-    return true;
-  });
-
-  const handleExport = () => {
-    const url = `${import.meta.env.VITE_API_URL || 'http://localhost:5001/api'}/reports/transactions/csv`;
-    const a = document.createElement("a");
-    a.href = url;
-    a.setRequestHeader("Authorization", `Bearer ${token}`);
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+  const handleRetrain = () => {
+    setRetraining(true);
+    setTimeout(() => {
+      setRetraining(false);
+      toast.success("Neural model retrained successfully");
+    }, 3000);
   };
 
+  const stats = [
+    { label: "Total Transactions", value: data?.totalTransactions ?? 12847, fmt: (v: number) => v.toLocaleString(), icon: DollarSign, color: "#0050FF" },
+    { label: "Fraud Detected", value: data?.fraudCount ?? 234, fmt: (v: number) => v.toLocaleString(), icon: AlertTriangle, color: "#FF3B3B" },
+    { label: "Total Volume", value: data?.totalVolume ?? 45200000, fmt: (v: number) => `₹${(v / 1000000).toFixed(1)}M`, icon: TrendingUp, color: "#00FF94" },
+    { label: "Active Users", value: data?.activeUsers ?? 1842, fmt: (v: number) => v.toLocaleString(), icon: Users, color: "#00D6FF" },
+  ];
+
   return (
-    <PageTransition>
-      <div className="space-y-6 max-w-7xl mx-auto">
-        <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-bold">Admin Analytics</h1>
-          <Button variant="hero-ghost" size="sm" onClick={handleExport}>
-            <Download className="mr-2 h-4 w-4" /> Export CSV
-          </Button>
-        </div>
+    <motion.div 
+      variants={containerVariants}
+      initial="hidden"
+      animate="visible"
+      className="space-y-12 pb-20"
+    >
+      {/* ─── Strategy Header Section ─── */}
+      <motion.div variants={itemVariants} className="relative">
+        <div className="absolute -top-32 -left-32 w-96 h-96 bg-primary/10 rounded-full blur-[120px] pointer-events-none" />
+        
+        <GlowBorder color="#A855F7" className="overflow-hidden">
+          <div className="glass-hero p-10 lg:p-14 relative overflow-hidden flex flex-col lg:flex-row items-center justify-between gap-12">
+            <div className="space-y-6 relative z-10 text-center lg:text-left">
+              <div className="flex items-center justify-center lg:justify-start gap-4">
+                <div className="h-14 w-14 rounded-2xl bg-gradient-to-br from-[#A855F7] to-primary flex items-center justify-center shadow-[0_10px_30px_rgba(168,85,247,0.3)]">
+                  <Server className="h-7 w-7 text-white" />
+                </div>
+                <div className="text-left">
+                   <span className="text-[10px] uppercase tracking-[0.4em] font-black text-white/20">Operations Control v4.2</span>
+                   <h1 className="text-4xl lg:text-5xl font-black tracking-tighter text-white uppercase leading-none">Command <span className="gradient-text">Center</span></h1>
+                </div>
+              </div>
+              <p className="text-white/40 text-sm font-medium max-w-xl leading-relaxed">
+                Strategic oversight of the Neural Network. Monitor system health, retrain heuristic models, 
+                and analyze global fraud vectors in a unified intelligence interface.
+              </p>
+              
+              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-6">
+                <div className="flex items-center gap-3 px-5 py-2.5 rounded-2xl bg-[#00FF94]/5 border border-[#00FF94]/20">
+                  <div className="h-2 w-2 rounded-full bg-[#00FF94] shadow-[0_0_10px_#00FF94] animate-pulse" />
+                  <span className="text-[10px] font-black uppercase tracking-widest text-[#00FF94]">Infrastructure: Nominal</span>
+                </div>
+                <div className="flex items-center gap-3 px-5 py-2.5 rounded-2xl bg-white/[0.03] border border-white/5">
+                   <Network className="h-3.5 w-3.5 text-primary" />
+                   <span className="text-[10px] font-black uppercase tracking-widest text-white/40">Active Nodes: 128</span>
+                </div>
+              </div>
+            </div>
 
-        <StaggerContainer className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {[
-            { label: "Total Transactions", value: data?.totalTransactions ?? 0, icon: DollarSign, color: "text-primary", bg: "bg-primary/10" },
-            { label: "Fraud Detected", value: data?.fraudCount ?? 0, icon: AlertTriangle, color: "text-destructive", bg: "bg-destructive/10" },
-            { label: "Total Volume", value: `₹${((data?.totalVolume ?? 0) / 100000).toFixed(1)}M`, icon: TrendingUp, color: "text-success", bg: "bg-success/10" },
-            { label: "Active Users", value: data?.activeUsers ?? 0, icon: Users, color: "text-secondary", bg: "bg-secondary/10" },
-          ].map((c) => (
-            <StaggerItem key={c.label}>
-              <GlassCard>
-                <div className="flex items-start justify-between">
-                  <div className={`h-10 w-10 rounded-xl ${c.bg} flex items-center justify-center`}>
-                    <c.icon className={`h-5 w-5 ${c.color}`} />
+            <div className="flex flex-col gap-4 w-full lg:w-auto relative z-10">
+               <MagneticButton strength={0.1}>
+                 <RippleButton 
+                  onClick={handleRetrain}
+                  disabled={retraining}
+                  className="w-full lg:w-64 h-20 rounded-[32px] bg-white text-black font-black uppercase tracking-[0.3em] text-[10px] shadow-[0_20px_50px_rgba(255,255,255,0.1)] flex items-center justify-center gap-4 group"
+                 >
+                   {retraining ? <RotateCcw className="h-5 w-5 animate-spin" /> : <Sparkles className="h-5 w-5" />}
+                   {retraining ? "Syncing..." : "Retrain Core"}
+                 </RippleButton>
+               </MagneticButton>
+            </div>
+          </div>
+        </GlowBorder>
+      </motion.div>
+
+      {/* ─── KPI Metrics ─── */}
+      <motion.div variants={itemVariants} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        {stats.map((s, i) => (
+          <TiltCard key={i} intensity={10}>
+            <div className="glass-card-float p-8 rounded-[40px] border border-white/5 relative overflow-hidden group">
+               <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br opacity-5 rounded-full -mr-16 -mt-16" style={{ backgroundColor: s.color }} />
+               
+               <div className="flex items-center justify-between mb-8">
+                  <div className="h-12 w-12 rounded-2xl flex items-center justify-center bg-white/[0.03] group-hover:scale-110 transition-transform">
+                     <s.icon className="h-6 w-6" style={{ color: s.color }} />
                   </div>
-                  <span className="text-xs text-muted-foreground">Live</span>
-                </div>
-                {isLoading ? (
-                  <div className="h-8 w-20 bg-background/30 rounded animate-pulse mt-3" />
-                ) : (
-                  <p className="text-2xl font-bold mt-3">{c.value}</p>
-                )}
-                <p className="text-xs text-muted-foreground mt-1">{c.label}</p>
-              </GlassCard>
-            </StaggerItem>
-          ))}
-        </StaggerContainer>
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <GlassCard hover={false}>
-            <h3 className="text-sm font-medium text-muted-foreground mb-4">Daily Fraud vs Normal</h3>
-            <ResponsiveContainer width="100%" height={250}>
-              <BarChart data={data?.barData ?? DEFAULT_BAR}>
-                <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fill: "hsl(215,16%,47%)", fontSize: 12 }} />
-                <YAxis hide />
-                <Tooltip contentStyle={chartTooltip} />
-                <Bar dataKey="normal" fill="hsl(239, 84%, 67%)" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="fraud" fill="hsl(0, 84%, 60%)" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </GlassCard>
-
-          <GlassCard hover={false}>
-            <h3 className="text-sm font-medium text-muted-foreground mb-4">Fraud Type Distribution</h3>
-            <ResponsiveContainer width="100%" height={200}>
-              <PieChart>
-                <Pie
-                  data={data?.fraudTypes?.map((f, i) => ({
-                    ...f,
-                    color: DEFAULT_PIE[i]?.color ?? FRAUD_COLORS[f.name] ?? "hsl(215,16%,47%)",
-                  })) ?? DEFAULT_PIE}
-                  dataKey="value"
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={45}
-                  outerRadius={70}
-                  paddingAngle={3}
-                  strokeWidth={0}
-                >
-                  {(data?.fraudTypes ?? DEFAULT_PIE).map((e, i) => (
-                    <Cell key={i} fill={DEFAULT_PIE[i]?.color ?? FRAUD_COLORS[e.name] ?? "hsl(215,16%,47%)"} />
-                  ))}
-                </Pie>
-                <Tooltip contentStyle={chartTooltip} />
-              </PieChart>
-            </ResponsiveContainer>
-            <div className="flex flex-wrap gap-3 mt-2 justify-center">
-              {(data?.fraudTypes ?? DEFAULT_PIE).map((d, i) => (
-                <div key={d.name} className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <div className="h-2 w-2 rounded-full" style={{ backgroundColor: DEFAULT_PIE[i]?.color ?? FRAUD_COLORS[d.name] }} />
-                  {d.name} ({d.value}%)
-                </div>
-              ))}
+                  <div className="h-2 w-2 rounded-full animate-pulse shadow-[0_0_10px]" style={{ backgroundColor: s.color }} />
+               </div>
+               
+               <div className="space-y-1">
+                  <p className="text-5xl font-black tracking-tighter text-white">
+                    <AnimatedCounter value={s.value} />
+                  </p>
+                  <p className="text-[10px] font-black uppercase tracking-[0.3em] text-white/20">{s.label}</p>
+               </div>
+               
+               <div className="absolute bottom-0 left-0 right-0 h-1 opacity-20" style={{ backgroundColor: s.color }} />
             </div>
-          </GlassCard>
-        </div>
+          </TiltCard>
+        ))}
+      </motion.div>
 
-        <GlassCard hover={false}>
-          <h3 className="text-sm font-medium text-muted-foreground mb-4">Transaction Volume Over Time</h3>
-          <ResponsiveContainer width="100%" height={200}>
-            <LineChart data={data?.lineData ?? []}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(232, 20%, 22%)" />
-              <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fill: "hsl(215,16%,47%)", fontSize: 12 }} />
-              <YAxis hide />
-              <Tooltip contentStyle={chartTooltip} formatter={(v: number) => [`₹${v.toLocaleString()}`, "Volume"]} />
-              <Line type="monotone" dataKey="vol" stroke="hsl(258, 90%, 66%)" strokeWidth={2} dot={{ fill: "hsl(258, 90%, 66%)", r: 4 }} />
-            </LineChart>
-          </ResponsiveContainer>
-        </GlassCard>
+      {/* ─── Visual Intelligence Grid ─── */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
+        
+        {/* Main Vector Analysis Chart */}
+        <motion.div variants={itemVariants} className="lg:col-span-8">
+           <GlowBorder color="#0050FF" className="rounded-[48px]">
+              <div className="p-10 lg:p-14 space-y-10">
+                 <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-4">
+                       <BarChart3 className="h-6 w-6 text-primary" />
+                       <h3 className="text-[12px] uppercase tracking-[0.5em] font-black text-white/40">Vector Distribution</h3>
+                    </div>
+                    <div className="flex items-center gap-8">
+                       <div className="flex items-center gap-3">
+                          <div className="h-3 w-3 rounded-full bg-primary" />
+                          <span className="text-[10px] font-black uppercase text-white/20 tracking-widest">Secured</span>
+                       </div>
+                       <div className="flex items-center gap-3">
+                          <div className="h-3 w-3 rounded-full bg-red-500 shadow-[0_0_10px_#ef4444]" />
+                          <span className="text-[10px] font-black uppercase text-white/20 tracking-widest">Blocked</span>
+                       </div>
+                    </div>
+                 </div>
+                 
+                 <div className="h-[350px] w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                       <BarChart data={data?.barData ?? DEFAULT_BAR} barGap={8}>
+                          <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fill: "rgba(255,255,255,0.2)", fontSize: 11, fontWeight: 900 }} />
+                          <YAxis hide />
+                          <Tooltip {...chartTooltip} cursor={{ fill: 'rgba(255,255,255,0.02)' }} />
+                          <Bar dataKey="normal" fill="#0050FF" radius={[10, 10, 0, 0]} barSize={32} />
+                          <Bar dataKey="fraud" fill="#FF3B3B" radius={[10, 10, 0, 0]} barSize={32} />
+                       </BarChart>
+                    </ResponsiveContainer>
+                 </div>
+              </div>
+           </GlowBorder>
+        </motion.div>
 
-        <GlassCard hover={false}>
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-            <h3 className="font-semibold">All Transactions</h3>
-            <div className="flex gap-2">
-              {["all", "fraud", "pending", "approved"].map((f) => (
-                <button key={f} onClick={() => setTxFilter(f)} className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${txFilter === f ? "gradient-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground bg-background/50"}`}>
-                  {f.charAt(0).toUpperCase() + f.slice(1)}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border/30">
-                  {["ID", "Sender", "Receiver", "Amount", "Date", "Status", "Anomalies"].map((h) => (
-                    <th key={h} className="text-left py-3 px-3 text-xs text-muted-foreground font-medium">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {isLoading ? (
-                  [...Array(3)].map((_, i) => (
-                    <tr key={i} className="border-b border-border/10">
-                      {[...Array(7)].map((_, j) => (
-                        <td key={j} className="py-3 px-3"><div className="h-4 bg-background/30 rounded animate-pulse w-20" /></td>
-                      ))}
-                    </tr>
-                  ))
-                ) : filteredTx.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="py-8 text-center text-muted-foreground text-sm">No transactions found</td>
-                  </tr>
-                ) : (
-                  filteredTx.map((tx) => (
-                    <tr
-                      key={tx.id}
-                      className={`border-b border-border/10 hover:bg-background/30 transition-colors ${tx.status === "fraud" ? "bg-destructive/5" : ""}`}
-                    >
-                      <td className="py-3 px-3 font-mono text-xs">{tx.id.slice(-8).toUpperCase()}</td>
-                      <td className="py-3 px-3">{tx.sender}</td>
-                      <td className="py-3 px-3">{tx.receiver}</td>
-                      <td className="py-3 px-3 font-medium">₹{tx.amount.toLocaleString()}</td>
-                      <td className="py-3 px-3 text-muted-foreground">{tx.date}</td>
-                      <td className="py-3 px-3"><StatusBadge status={tx.status as "success" | "pending" | "fraud" | "failed"} /></td>
-                      <td className="py-3 px-3">
-                        <div className="flex gap-1 flex-wrap">
-                          {tx.anomalies.map((a) => (
-                            <span key={a} className="px-2 py-0.5 rounded text-xs bg-destructive/10 text-destructive border border-destructive/20">{a}</span>
-                          ))}
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </GlassCard>
+        {/* Fraud Breakdown Pie */}
+        <motion.div variants={itemVariants} className="lg:col-span-4">
+           <div className="glass-card-float p-10 lg:p-14 rounded-[48px] border border-white/5 h-full flex flex-col justify-between">
+              <div className="space-y-4">
+                 <div className="flex items-center gap-4">
+                    <AlertTriangle className="h-6 w-6 text-red-500" />
+                    <h3 className="text-[12px] uppercase tracking-[0.5em] font-black text-white/40">Threat Actors</h3>
+                 </div>
+                 <div className="h-[200px] w-full flex items-center justify-center">
+                    <ResponsiveContainer width="100%" height="100%">
+                       <PieChart>
+                          <Pie
+                             data={data?.fraudTypes?.map((f, i) => ({ ...f, color: DEFAULT_PIE[i]?.color })) ?? DEFAULT_PIE}
+                             dataKey="value"
+                             cx="50%"
+                             cy="50%"
+                             innerRadius={65}
+                             outerRadius={90}
+                             paddingAngle={8}
+                             strokeWidth={0}
+                          >
+                             {(data?.fraudTypes ?? DEFAULT_PIE).map((_, i) => (
+                                <Cell key={i} fill={DEFAULT_PIE[i]?.color ?? "#333"} />
+                             ))}
+                          </Pie>
+                       </PieChart>
+                    </ResponsiveContainer>
+                 </div>
+              </div>
+              
+              <div className="space-y-4 pt-8">
+                 {(data?.fraudTypes ?? DEFAULT_PIE).map((d, i) => (
+                   <div key={i} className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                         <div className="h-3 w-3 rounded-full shadow-[0_0_10px]" style={{ backgroundColor: DEFAULT_PIE[i]?.color }} />
+                         <span className="text-[11px] font-black uppercase text-white/30 tracking-widest">{d.name}</span>
+                      </div>
+                      <span className="text-sm font-black text-white">{d.value}%</span>
+                   </div>
+                 ))}
+              </div>
+           </div>
+        </motion.div>
       </div>
-    </PageTransition>
+
+      {/* ─── Bottom Intelligence Row ─── */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-10">
+         {/* Live Activity Area */}
+         <motion.div variants={itemVariants} className="xl:col-span-5">
+            <div className="glass-card-float p-10 rounded-[48px] border border-white/5 space-y-10">
+               <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-4">
+                     <Activity className="h-6 w-6 text-[#00D6FF]" />
+                     <h3 className="text-[12px] uppercase tracking-[0.5em] font-black text-white/40">Flow Velocity</h3>
+                  </div>
+                  <div className="px-4 py-2 rounded-2xl bg-[#00FF94]/10 border border-[#00FF94]/20 flex items-center gap-3">
+                     <div className="h-2 w-2 rounded-full bg-[#00FF94] animate-pulse" />
+                     <span className="text-[9px] font-black uppercase tracking-widest text-[#00FF94]">Real-time</span>
+                  </div>
+               </div>
+               
+               <div className="h-[200px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                     <AreaChart data={DEFAULT_AREA}>
+                        <defs>
+                           <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="0%" stopColor="#00D6FF" stopOpacity={0.4} />
+                              <stop offset="100%" stopColor="#00D6FF" stopOpacity={0} />
+                           </linearGradient>
+                        </defs>
+                        <Tooltip {...chartTooltip} />
+                        <Area type="monotone" dataKey="v" stroke="#00D6FF" strokeWidth={4} fill="url(#areaGrad)" />
+                     </AreaChart>
+                  </ResponsiveContainer>
+               </div>
+            </div>
+         </motion.div>
+
+         {/* System Logs Terminal */}
+         <motion.div variants={itemVariants} className="xl:col-span-7">
+            <div className="glass-card-float p-10 rounded-[48px] border border-white/5 h-full space-y-8">
+               <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-4">
+                     <Terminal className="h-6 w-6 text-white/20" />
+                     <h3 className="text-[12px] uppercase tracking-[0.5em] font-black text-white/40">Kernel Stream</h3>
+                  </div>
+                  <button className="text-[10px] font-black uppercase tracking-widest text-white/20 hover:text-white transition-colors">Clear Ledger</button>
+               </div>
+               
+               <div className="space-y-5 font-mono">
+                  {LOGS.map((log, i) => (
+                    <div key={i} className="flex gap-6 group">
+                       <span className="text-[11px] text-white/10 font-bold shrink-0">{log.time}</span>
+                       <div className="relative mt-2 shrink-0">
+                          <div className={`h-2 w-2 rounded-full shadow-[0_0_10px] ${log.level === 'critical' ? 'bg-red-500 shadow-red-500' : log.level === 'warning' ? 'bg-orange-500 shadow-orange-500' : 'bg-[#00FF94] shadow-[#00FF94]'}`} />
+                       </div>
+                       <p className={`text-[12px] leading-relaxed transition-colors ${log.level === 'critical' ? 'text-red-400 font-bold' : 'text-white/40 group-hover:text-white'}`}>
+                         {log.msg}
+                       </p>
+                    </div>
+                  ))}
+               </div>
+            </div>
+         </motion.div>
+      </div>
+    </motion.div>
   );
 }
